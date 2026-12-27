@@ -5,8 +5,27 @@ import { supabase } from "./supabase";
 const HISTORY_KEY = "avvy-seed-history-v1";
 const INPUT_KEY = "avvy-seed-input-v1";
 const MAX_POINTS = 1000000000;
+const MAX_RANK = 1000000000;
+const LEGACY_MAX_RANK = new Map([["1", 1], ["2-5", 5], ["6-10", 10], ["11-30", 30]]);
 const MAX_SEEDS = 1000000000000000;
 const isInt = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
+
+// Older settings have IDs for the original rank ranges, but no numeric cutoff.
+function normalizeSettings(settings) {
+  if (!settings || !Array.isArray(settings.bonuses)) return settings;
+  const bonuses = settings.bonuses.map(b => b && typeof b === "object"
+    ? { ...b, maxRank: b.maxRank ?? LEGACY_MAX_RANK.get(b.id) }
+    : b);
+  if (bonuses.some(b => !b || !isInt(b.maxRank, 1, MAX_RANK))) return { ...settings, bonuses };
+  bonuses.sort((a, b) => a.maxRank - b.maxRank);
+  let previous = 0;
+  const labeled = bonuses.map(b => {
+    const first = previous + 1;
+    previous = b.maxRank;
+    return { ...b, label: first === b.maxRank ? b.maxRank + "位" : first + "位〜" + b.maxRank + "位" };
+  });
+  return { ...settings, bonuses: labeled };
+}
 
 function validateData(settings, rewards) {
   if (!settings || !isInt(settings.step, 1, MAX_POINTS) ||
@@ -18,10 +37,11 @@ function validateData(settings, rewards) {
   }
   if (!Array.isArray(settings.bonuses) || settings.bonuses.some(b =>
     !b || typeof b.id !== "string" || b.id === "none" ||
-    typeof b.label !== "string" || !b.label.trim() ||
+    !isInt(b.maxRank, 1, MAX_RANK) ||
     !isInt(b.minPoints, 0, MAX_POINTS) || !isInt(b.seeds, 0, 1000000)) ||
-    new Set(settings.bonuses.map(b => b.id)).size !== settings.bonuses.length) {
-    return "順位ボーナスの名前・必要ポイント・シード数を確認してください。";
+    new Set(settings.bonuses.map(b => b.id)).size !== settings.bonuses.length ||
+    new Set(settings.bonuses.map(b => b.maxRank)).size !== settings.bonuses.length) {
+    return "順位ボーナスの対象順位（1以上、重複不可）・必要ポイント・シード数を確認してください。";
   }
   if (!Array.isArray(rewards) || rewards.some(r =>
     !r || typeof r.id !== "string" || typeof r.name !== "string" ||
@@ -37,17 +57,16 @@ async function fetchAppData() {
   const { data, error } = await supabase.from("app_data")
     .select("settings,rewards,updated_at").eq("id", "main").single();
   if (error) throw error;
-  const invalid = validateData(data.settings, data.rewards);
+  const settings = normalizeSettings(data.settings);
+  const invalid = validateData(settings, data.rewards);
   if (invalid) throw new Error(invalid);
-  return data;
+  return { ...data, settings };
 }
 
 function reverseFor(target, settings, scenario) {
-  // Find the first integer point value that reaches the target with this bonus.
-  // The base function is monotone even when a rate is zero.
-  const bonus = scenario.seeds;
-  const totalAt = p => pointSeeds(p, settings) + bonus;
-  let lo = scenario.minPoints;
+  // The same fallback logic as forward calculation is monotone with points.
+  const totalAt = p => pointSeeds(p, settings) + getBonus(scenario.id, p, settings);
+  let lo = 0;
   let hi = MAX_POINTS;
   if (totalAt(hi) < target) return { ...scenario, points: null };
   while (lo < hi) {
@@ -56,6 +75,7 @@ function reverseFor(target, settings, scenario) {
     else lo = mid + 1;
   }
   const base = pointSeeds(lo, settings);
+  const bonus = getBonus(scenario.id, lo, settings);
   return { ...scenario, points: lo, base, bonus, total: base + bonus };
 }
 
@@ -79,8 +99,11 @@ function pointSeeds(points, settings) {
 
 function getBonus(rankId, points, settings) {
   if (!rankId || rankId === "none") return 0;
-  const rule = settings.bonuses.find((item) => item.id === rankId);
-  return rule && Number(points) >= Number(rule.minPoints) ? Number(rule.seeds) : 0;
+  const rankGroup = settings.bonuses.find(item => item.id === rankId);
+  if (!rankGroup) return 0;
+  return settings.bonuses.reduce((best, rule) =>
+    rankGroup.maxRank <= rule.maxRank && Number(points) >= rule.minPoints
+      ? Math.max(best, rule.seeds) : best, 0);
 }
 
 function formatNumber(value) {
@@ -275,11 +298,12 @@ function App() {
           <div className="input-wrap"><input id="points" inputMode="numeric" type="number" min="0" max={MAX_POINTS} step="1" placeholder="例：350000" value={points} onChange={(e) => setPoints(e.target.value)} /><span>ポイント</span></div>
           <p className="helper">{formatNumber(settings.step)}ポイント単位で計算します（最大10億ポイント）。</p>
           {points !== "" && !calculation && <p role="alert">0〜10億の整数を入力してください。</p>}
-          <label className="field-label" htmlFor="rank">順位ボーナス</label>
+          <label className="field-label" htmlFor="rank">獲得順位</label>
           <select id="rank" value={selectedRank} onChange={(e) => setRank(e.target.value)}>
             <option value="none">順位ボーナスなし</option>
             {settings.bonuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
+          <p className="helper">条件を満たす順位ボーナスのうち、最大の1つを適用します。</p>
           <div className="result-card">
             <span className="result-label">獲得シード合計</span>
             <div className="result-number">{calculation ? formatNumber(calculation.total) : "—"}<small> SEED</small></div>
@@ -300,7 +324,7 @@ function App() {
           <div className="section-heading"><div><span className="eyebrow">REVERSE CALCULATOR</span><h2>欲しいシードから逆算</h2></div><button className="text-button" onClick={() => setTarget("")}>入力をリセット ↺</button></div>
           <label className="field-label" htmlFor="target">欲しいシード数</label>
           <div className="input-wrap"><input id="target" inputMode="numeric" type="number" min="1" max={MAX_SEEDS} step="1" placeholder="例：500" value={target} onChange={(e) => setTarget(e.target.value)} /><span>シード</span></div>
-          <p className="helper">順位ボーナスなし・各順位ボーナスの全パターンを比較します。</p>
+          <p className="helper">順位ボーナスなし・各順位区分の最小必要ポイントを比較します。下位条件のボーナスも適用します。</p>
           {target !== "" && !isInt(Number(target), 1, MAX_SEEDS) && <p role="alert">1以上の整数を入力してください。</p>}
           <label className="field-label" htmlFor="sort">表示順</label>
           <select id="sort" value={sort} onChange={e => setSort(e.target.value)}>
@@ -607,18 +631,19 @@ function AdminEditor({initial, onSaved, onSignOut, authError}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function save() {
-    const invalid = validateData(settings, rewards);
+    const normalized = normalizeSettings(settings);
+    const invalid = validateData(normalized, rewards);
     if (invalid) { setMessage(invalid); return; }
     if (!window.confirm("計算ルールと特典を公開サイトに反映しますか？")) return;
     setBusy(true); setMessage("");
     try {
       const { data, error } = await supabase.from("app_data").update({
-        settings, rewards, updated_at: new Date().toISOString(),
+        settings: normalized, rewards, updated_at: new Date().toISOString(),
       }).eq("id","main").eq("updated_at", initial.updated_at)
         .select("settings,rewards,updated_at").maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("権限不足、または別の画面で更新済みです。再読み込みして確認してください。");
-      onSaved(data);
+      onSaved({ ...data, settings: normalizeSettings(data.settings) });
       window.alert("変更を保存しました。");
     } catch (error) { setMessage("保存できませんでした: " + error.message); }
     finally { setBusy(false); }
@@ -627,7 +652,7 @@ function AdminEditor({initial, onSaved, onSignOut, authError}) {
     setSettings((current) => ({
       ...current,
       bonuses: current.bonuses.map((item) =>
-        item.id === id ? { ...item, [field]: field === "label" ? value : numberInput(value) } : item
+        item.id === id ? { ...item, [field]: numberInput(value) } : item
       ),
     }));
   }
@@ -663,15 +688,19 @@ function AdminEditor({initial, onSaved, onSignOut, authError}) {
             <label>上限超過後（区切りごと）のシード<input type="number" min="0" value={settings.nextRate} onChange={(e) => setSettings({ ...settings, nextRate: numberInput(e.target.value) })} /></label>
           </div>
           <h3 className="subheading">順位ボーナス</h3>
+          <p className="helper">対象順位は「何位以内か」を数字で設定します。例：5は1位〜5位が対象。条件を複数満たす場合も最大の1つだけ加算します。</p>
           <div className="bonus-editor">{settings.bonuses.map((item) => (
             <div className="bonus-row" key={item.id}>
-              <label>順位<input value={item.label} onChange={(e) => updateBonus(item.id, "label", e.target.value)} /></label>
+              <label>対象順位（以内）<input type="number" min="1" max={MAX_RANK} step="1" value={item.maxRank} onChange={(e) => updateBonus(item.id, "maxRank", e.target.value)} /></label>
               <label>必要ポイント<input type="number" min="0" value={item.minPoints} onChange={(e) => updateBonus(item.id, "minPoints", e.target.value)} /></label>
               <label>ボーナスシード<input type="number" min="0" value={item.seeds} onChange={(e) => updateBonus(item.id, "seeds", e.target.value)} /></label>
               <button className="remove-button" onClick={() => setSettings(current => ({...current, bonuses: current.bonuses.filter(b => b.id !== item.id)}))}>順位区分を削除</button>
             </div>
           ))}</div>
-          <button className="secondary-button" onClick={() => setSettings(current => ({...current, bonuses: [...current.bonuses, {id: crypto.randomUUID(), label: "新しい順位", minPoints: 0, seeds: 0}]}))}>＋ 順位区分を追加</button>
+          <button className="secondary-button" onClick={() => setSettings(current => {
+            const maxRank = current.bonuses.reduce((max, b) => Math.max(max, Number(b.maxRank) || 0), 0) + 1;
+            return {...current, bonuses: [...current.bonuses, {id: crypto.randomUUID(), label: "", maxRank, minPoints: 0, seeds: 0}]};
+          })}>＋ 順位区分を追加</button>
           <h3 className="subheading">交換特典</h3>
           <p className="helper">特典名・交換に必要なシード数・説明を登録できます。</p>
           {rewards.map((item) => (

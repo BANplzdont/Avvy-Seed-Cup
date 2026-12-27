@@ -30,4 +30,4 @@ dist-ssr
 
 # Local backups
 src/App_buckup.jsx
-src/App_buckup2.jsx
+src/App_buckup*.jsx
