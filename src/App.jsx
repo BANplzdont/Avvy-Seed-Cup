@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { supabase } from "./supabase";
 
@@ -63,6 +63,12 @@ async function fetchAppData() {
   return { ...data, settings };
 }
 
+function getShortfall(target, owned) {
+  if (target === "" || !isInt(Number(target), 1, MAX_SEEDS) ||
+      !isInt(Number(owned), 0, MAX_SEEDS)) return null;
+  return Math.max(0, Number(target) - Number(owned));
+}
+
 function reverseFor(target, settings, scenario) {
   // The same fallback logic as forward calculation is monotone with points.
   const totalAt = p => pointSeeds(p, settings) + getBonus(scenario.id, p, settings);
@@ -88,6 +94,31 @@ function readStorage(key, fallback) {
   }
 }
 
+function readHistory() {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  if (raw === null) return [];
+  const rows = JSON.parse(raw);
+  if (!Array.isArray(rows) || rows.some(row => !row ||
+    typeof row.id !== "string" || typeof row.date !== "string" ||
+    typeof row.rank !== "string" || !isInt(row.points, 0, MAX_POINTS) ||
+    !isInt(row.base, 0, MAX_SEEDS) || !isInt(row.bonus, 0, MAX_SEEDS) ||
+    !isInt(row.total, 0, MAX_SEEDS)) ||
+    new Set(rows.map(row => row.id)).size !== rows.length) {
+    throw new Error("履歴データを読み込めません。");
+  }
+  return rows;
+}
+
+function saveHistory(entry) {
+  const rows = readHistory();
+  localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...rows]));
+}
+
+function removeHistory(id) {
+  if (id === null) localStorage.removeItem(HISTORY_KEY);
+  else localStorage.setItem(HISTORY_KEY, JSON.stringify(readHistory().filter(row => row.id !== id)));
+}
+
 function pointSeeds(points, settings) {
   const p = Math.max(0, Number(points) || 0);
   const step = Math.max(1, Number(settings.step) || 10000);
@@ -110,6 +141,249 @@ function formatNumber(value) {
   return new Intl.NumberFormat("ja-JP").format(Number(value) || 0);
 }
 
+const SUPPORT_EMAIL = "avvy.sc.support@gmail.com";
+const LEGAL_PREVIEW = {
+  "privacy": {
+    "title": "プライバシーポリシー",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "1. 取得する情報・利用目的"
+      },
+      {
+        "kind": "paragraph",
+        "text": "本サイトの一般利用者はアカウントを作成せずに利用できます。通常のシード計算・逆算・履歴保存のために、氏名、住所、メールアドレス、電話番号、決済情報の入力を求めることはありません。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "アクセスに伴い、IPアドレス、ブラウザ情報、アクセス・エラーログ等が、サービス提供、安全管理、不具合調査のために外部サービスに記録される場合があります。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "お問い合わせの際は、連絡先メールアドレス及びお問い合わせ内容等を、対応と安全管理のために利用します。管理者の認証情報は管理機能のために利用します。運営者は一般利用者の個人情報を販売せず、広告配信目的で利用しません。"
+      },
+      {
+        "kind": "heading",
+        "text": "2. ブラウザ内への保存"
+      },
+      {
+        "kind": "paragraph",
+        "text": "計算の入力値及び利用者が保存した計算履歴（獲得ポイント、順位、シード数、保存日時）は、利用中のブラウザのローカルストレージに保存されます。新しい計算履歴は運営者のサーバーに送信されません。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "計算履歴はサイトの履歴画面から個別又は一括で削除できます。入力値はリセットできます。履歴は端末・ブラウザごとに保存され、別端末には同期されません。ブラウザのサイトデータ削除やプライベートブラウズ等により消える場合があります。共用端末では他の利用者が閲覧できる場合があります。"
+      },
+      {
+        "kind": "heading",
+        "text": "3. 外部サービス・国外での取扱い"
+      },
+      {
+        "kind": "paragraph",
+        "text": "Supabase（主要データベースは日本・東京）：計算ルール・交換特典の配信及び管理者認証。Vercel：サイト配信及びインフラの運用。Google（Gmail）：管理者認証メールの送信、お問い合わせの受信・返信。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "外部サービスによりログやメール等が国外で処理される場合があります。運営者は利用条件及び安全管理措置を確認し、法令上必要な手続を行います。"
+      },
+      {
+        "kind": "list",
+        "items": [
+          {
+            "text": "Supabase",
+            "url": "https://supabase.com/legal/customer-resources/data-processing-addendum"
+          },
+          {
+            "text": "Vercel",
+            "url": "https://vercel.com/legal/privacy-notice"
+          },
+          {
+            "text": "Google",
+            "url": "https://policies.google.com/privacy?hl=ja"
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "4. 第三者への提供・安全管理"
+      },
+      {
+        "kind": "paragraph",
+        "text": "法令に基づく場合、本人の同意がある場合その他法令で認められる場合を除き、個人データを第三者に提供しません。必要な外部委託については法令に従い適切な管理を行います。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "HTTPS通信、認証情報の保護、データベースのアクセス制限、管理者権限の限定等により漏えい、不正アクセス及び改ざんの防止に努めます。事故発生時は法令上必要な報告・通知を行います。"
+      },
+      {
+        "kind": "heading",
+        "text": "5. 保存期間・旧会員情報"
+      },
+      {
+        "kind": "paragraph",
+        "text": "ブラウザ内の情報は利用者が削除するまで又はブラウザ等により消去されるまで保存されます。お問い合わせの記録は対応終了後、必要がなくなったものから削除します。外部サービスのログ等は各サービスの取扱いに従って保持される場合があります。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "旧会員機能で登録された情報及びサーバー上の計算履歴は、新しい端末内の履歴に自動移行されません。旧データの取扱いについてはお問い合わせ窓口へご連絡ください。"
+      },
+      {
+        "kind": "heading",
+        "text": "6. 開示等の請求・お問い合わせ"
+      },
+      {
+        "kind": "paragraph",
+        "text": "法令に基づく保有個人データの利用目的の通知、開示、訂正、削除、利用停止及び第三者提供の停止等の請求や苦情は以下の窓口で受け付けます。本人確認を行い、法令に従って対応します。パスワードや認証コードは送らないでください。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "運営者の氏名・住所及び安全管理措置等、法令上必要な事項は本人の求めに応じ遅滞なくお知らせします。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "運営者：Avvy Seed Cup シード計算ツール運営者（個人運営）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "メール：avvy.sc.support@gmail.com"
+      },
+      {
+        "kind": "heading",
+        "text": "7. 変更"
+      },
+      {
+        "kind": "paragraph",
+        "text": "取扱いの変更や法令の改正等に応じて変更する場合があります。重要な変更はサイト上で告知し、法令上必要な手続を行います。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "制定日：未定（確認用原案）"
+      }
+    ]
+  },
+  "terms": {
+    "title": "利用規約",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "第1条（本サイトについて）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "本サイトはAvvyのイベント「シードカップ」の獲得シードの試算、必要ポイントの逆算、交換特典情報の確認及び計算履歴の保存を目的とする、個人運営の非公式ツールです。Avvy及びその運営会社とは提携・公認等の関係にありません。"
+      },
+      {
+        "kind": "heading",
+        "text": "第2条（利用料金と保存方法）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "本サイトは無料で利用できます。通信費用は利用者の負担となります。一般利用者の会員登録は不要です。計算履歴は利用者のブラウザ内に保存され、端末間で同期されません。ブラウザの設定、データ削除等により履歴が失われる場合があります。未成年者は法令上必要な場合、法定代理人の同意を得て利用してください。"
+      },
+      {
+        "kind": "heading",
+        "text": "第3条（計算結果と交換特典）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "計算結果及び交換特典情報は参考情報です。公式ルールの改定、掲載時期、入力内容又は不具合等により実際の結果と異なる場合があります。イベント参加や交換の際は必ずAvvyの最新の公式情報を確認してください。本サイトから実際のシードの付与、景品交換、順位確定等を行うことはできません。"
+      },
+      {
+        "kind": "heading",
+        "text": "第4条（禁止事項）"
+      },
+      {
+        "kind": "list",
+        "items": [
+          {
+            "text": "不正アクセス、認証・権限制限の回避、他人の情報の無断取得"
+          },
+          {
+            "text": "サイトの改ざん、過度なアクセスその他運営を妨害する行為"
+          },
+          {
+            "text": "他人へのなりすまし、第三者の権利を侵害する行為"
+          },
+          {
+            "text": "その他法令に違反する行為"
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "第5条（変更・停止・終了）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "保守、障害、外部サービスの利用条件変更、運営上の事情等により、機能の変更、一時停止又はサービス終了を行う場合があります。可能な限り事前に告知しますが、緊急の場合は事後の告知となることがあります。不正利用や安全管理上の問題がある場合には必要かつ合理的な範囲で利用を制限することがあります。"
+      },
+      {
+        "kind": "heading",
+        "text": "第6条（免責及び責任）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "運営者は情報の正確性及び継続的な提供に努めますが、常に正確で中断なく利用できることを保証しません。本サイトの利用に関する損害への運営者の責任は適用される法令に従います。本規約は運営者の故意又は過失について法令上負う責任を免除するものではありません。"
+      },
+      {
+        "kind": "heading",
+        "text": "第7条（個人情報・知的財産権）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "利用者の情報はプライバシーポリシーに従って取り扱います。Avvyの名称等に関する権利は各権利者に帰属し、本サイト独自のプログラム及びコンテンツ等は運営者又は正当な権利者に帰属します。法令又は許可に反する権利侵害を禁止します。"
+      },
+      {
+        "kind": "heading",
+        "text": "第8条（規約の変更・準拠法・問い合わせ）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "本規約は日本法に準拠します。法令又はサービス内容の変更等に応じ規約を変更する場合は、変更内容と適用開始日を告知し、法令上必要な手続を行います。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "機能改善のご要望に対する個別返信はお約束しません。個人情報に関する法令上必要な対応は別途行います。"
+      },
+      {
+        "kind": "paragraph",
+        "text": "運営者：Avvy Seed Cup シード計算ツール運営者（個人運営）"
+      },
+      {
+        "kind": "paragraph",
+        "text": "メール：avvy.sc.support@gmail.com"
+      },
+      {
+        "kind": "paragraph",
+        "text": "制定日：未定（確認用原案）"
+      }
+    ]
+  }
+};
+
+function LegalPanel({ page, onBack }) {
+  const doc = LEGAL_PREVIEW[page];
+  return (
+    <section className="panel" style={{textAlign:"left",lineHeight:1.85,overflowWrap:"anywhere"}}>
+      <div className="section-heading">
+        <div><span className="eyebrow">SITE INFORMATION</span><h2>{doc.title}</h2></div>
+        <button type="button" className="text-button" onClick={onBack}>戻る</button>
+      </div>
+      <p className="admin-note" role="status">確認用の原案です。正式な公開前に内容と運用方法を確認します。</p>
+      {doc.blocks.map((block, i) => {
+        if (block.kind === "heading") return <h3 key={i} className="subheading" style={{textAlign:"left",marginTop:24}}>{block.text}</h3>;
+        if (block.kind === "list") return (
+          <ul key={i} style={{paddingLeft:22,margin:"8px 0 16px"}}>
+            {block.items.map((item,j) => <li key={j} style={{marginBottom:6}}>{item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit",textDecoration:"underline"}}>{item.text}（公式情報）</a> : item.text}</li>)}
+          </ul>
+        );
+        return <p key={i} style={{margin:"8px 0 12px"}}>{block.text === "メール：" + SUPPORT_EMAIL ? <>メール：<a href={"mailto:" + SUPPORT_EMAIL} style={{color:"inherit",textDecoration:"underline"}}>{SUPPORT_EMAIL}</a></> : block.text}</p>;
+      })}
+      <button type="button" className="secondary-button" onClick={onBack}>元の画面へ戻る</button>
+    </section>
+  );
+}
+
 function App() {
   const [shared, setShared] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -119,13 +393,13 @@ function App() {
   const [recovering, setRecovering] = useState(false);
   const [membership, setMembership] = useState(null);
   const [authError, setAuthError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const saveLock = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
   const [tab, setTab] = useState("calculator");
+  const [legalReturn, setLegalReturn] = useState("calculator");
   const [points, setPoints] = useState(() => readStorage(INPUT_KEY, {})?.points ?? "");
   const [rank, setRank] = useState(() => readStorage(INPUT_KEY, {})?.rank ?? "none");
   const [target, setTarget] = useState(() => readStorage(INPUT_KEY, {})?.target ?? "500");
+  const [ownedSeeds, setOwnedSeeds] = useState(() => readStorage(INPUT_KEY, {})?.ownedSeeds ?? "");
   const [notice, setNotice] = useState("");
   const [sort, setSort] = useState("points");
   const [version, setVersion] = useState(0);
@@ -174,8 +448,8 @@ function App() {
   }, [userId]);
 
   useEffect(() => {
-    try { localStorage.setItem(INPUT_KEY, JSON.stringify({ points, rank, target })); } catch { /* unavailable */ }
-  }, [points, rank, target]);
+    try { localStorage.setItem(INPUT_KEY, JSON.stringify({ points, rank, target, ownedSeeds })); } catch { /* unavailable */ }
+  }, [points, rank, target, ownedSeeds]);
 
   const calculation = useMemo(() => {
     const p = Number(points);
@@ -185,18 +459,24 @@ function App() {
     return { points: p, base, bonus, total: base + bonus };
   }, [points, selectedRank, settings]);
 
+  const shortfall = getShortfall(target, ownedSeeds);
   const reverseResults = useMemo(() => {
-    const desired = Number(target);
-    if (!settings || !target || !isInt(desired, 1, MAX_SEEDS)) return [];
+    if (!settings || shortfall === null || shortfall === 0) return [];
     const scenarios = [
       { id: "none", label: "順位ボーナスなし", minPoints: 0, seeds: 0 },
       ...settings.bonuses,
     ];
-    const results = scenarios.map(scenario => reverseFor(desired, settings, scenario));
+    const results = scenarios.map(scenario => reverseFor(shortfall, settings, scenario));
     return sort === "points" ? results.sort((a, b) =>
       (a.points ?? Infinity) - (b.points ?? Infinity) ||
       (a.total ?? Infinity) - (b.total ?? Infinity)) : results;
-  }, [target, settings, sort]);
+  }, [shortfall, settings, sort]);
+
+  function openLegal(page) {
+    if (tab !== "privacy" && tab !== "terms") setLegalReturn(tab);
+    setTab(page);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   function retry() {
     setLoading(true);
@@ -223,30 +503,23 @@ function App() {
     }
   }
 
-  async function saveCalculation() {
-    if (!calculation || !authReady || saveLock.current) return;
-    if (!userId) { setTab("account"); return; }
-    if (recovering) { setTab("account"); return; }
-    saveLock.current = true;
-    setSaving(true);
-    setNotice("");
+  function saveCalculation() {
+    if (!calculation) return;
     const entry = {
-      user_id: userId,
+      id: crypto.randomUUID(),
+      date: new Date().toLocaleString("ja-JP"),
       points: calculation.points,
-      rank_label: selectedRank === "none" ? "順位ボーナスなし" :
+      rank: selectedRank === "none" ? "順位ボーナスなし" :
         settings.bonuses.find(b => b.id === selectedRank)?.label || "順位ボーナスなし",
-      base_seeds: calculation.base,
-      bonus_seeds: calculation.bonus,
+      base: calculation.base,
+      bonus: calculation.bonus,
+      total: calculation.total,
     };
     try {
-      const { error } = await supabase.from("calculation_history").insert(entry);
-      if (error) throw error;
-      setNotice("計算結果をアカウントに保存しました。");
-    } catch (error) {
-      setNotice("履歴を保存できませんでした: " + (error.message || "通信エラー"));
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
+      saveHistory(entry);
+      setNotice("計算結果をこのブラウザに保存しました。");
+    } catch {
+      setNotice("履歴を保存できませんでした。ブラウザの保存設定・空き容量・履歴データを確認してください。");
     }
   }
 
@@ -262,9 +535,7 @@ function App() {
           <div className="brand-mark">A</div>
           <div><strong>AVVY SEED CUP</strong><span>SEED CALCULATOR</span></div>
         </div>
-        <button className="text-button" onClick={() => setTab("account")}>
-          {!authReady ? "アカウント" : userId ? "マイアカウント" : "ログイン・登録"}
-        </button>
+        {isAdmin && <button className="text-button" onClick={() => setTab("account")}>管理者</button>}
       </header>
 
       <section className="hero">
@@ -314,18 +585,27 @@ function App() {
               </div>
             ) : <p className="result-hint">ポイントを入力すると計算結果が表示されます</p>}
           </div>
-          <button className="primary-button" disabled={!calculation || !authReady || saving}
-            onClick={saveCalculation}>{saving ? "保存中…" : userId ? "この計算を保存" : "ログインして計算を保存"}</button>
+          <button className="primary-button" disabled={!calculation}
+            onClick={saveCalculation}>この計算を保存</button>
         </section>
       )}
 
       {tab === "reverse" && settings && !loading && !loadError && (
         <section className="panel">
-          <div className="section-heading"><div><span className="eyebrow">REVERSE CALCULATOR</span><h2>欲しいシードから逆算</h2></div><button className="text-button" onClick={() => setTarget("")}>入力をリセット ↺</button></div>
+          <div className="section-heading"><div><span className="eyebrow">REVERSE CALCULATOR</span><h2>欲しいシードから逆算</h2></div><button className="text-button" onClick={() => { setTarget(""); setOwnedSeeds(""); }}>入力をリセット ↺</button></div>
           <label className="field-label" htmlFor="target">欲しいシード数</label>
           <div className="input-wrap"><input id="target" inputMode="numeric" type="number" min="1" max={MAX_SEEDS} step="1" placeholder="例：500" value={target} onChange={(e) => setTarget(e.target.value)} /><span>シード</span></div>
-          <p className="helper">順位ボーナスなし・各順位区分の最小必要ポイントを比較します。下位条件のボーナスも適用します。</p>
-          {target !== "" && !isInt(Number(target), 1, MAX_SEEDS) && <p role="alert">1以上の整数を入力してください。</p>}
+          {target !== "" && !isInt(Number(target), 1, MAX_SEEDS) && <p role="alert">欲しいシード数は1以上の整数を入力してください。</p>}
+          <label className="field-label" htmlFor="owned-seeds">現在持っているシード数</label>
+          <div className="input-wrap"><input id="owned-seeds" inputMode="numeric" type="number" min="0" max={MAX_SEEDS} step="1" placeholder="例：200（未入力は0）" value={ownedSeeds} onChange={e => setOwnedSeeds(e.target.value)} /><span>シード</span></div>
+          {ownedSeeds !== "" && !isInt(Number(ownedSeeds), 0, MAX_SEEDS) && <p role="alert">所持シード数は0以上の整数を入力してください。</p>}
+          <div className="result-card" style={{marginTop:16}} aria-live="polite">
+            <div className="result-label">不足シード数</div>
+            <div className="result-number">{shortfall === null ? "—" : formatNumber(shortfall)}<small> SEED</small></div>
+            {shortfall === 0 && <p className="helper">目標達成済みです！ 必要ポイントは0です。</p>}
+          </div>
+          {shortfall !== null && shortfall > 0 && <>
+          <p className="helper">不足分を獲得するための最小必要ポイントを、順位別に比較します。</p>
           <label className="field-label" htmlFor="sort">表示順</label>
           <select id="sort" value={sort} onChange={e => setSort(e.target.value)}>
             <option value="points">必要ポイントが少ない順</option>
@@ -334,41 +614,37 @@ function App() {
           <div className="reverse-list">
             {reverseResults.map((item) => (
               <article className="reverse-card" key={item.id}>
-                <div className="reverse-card-head"><strong>{item.label}</strong><span>{item.points === null ? "達成不可" : formatNumber(item.total) + " シード"}</span></div>
+                <div className="reverse-card-head"><strong>{item.label}</strong><span>{item.points === null ? "達成不可" : "+" + formatNumber(item.total) + " シード"}</span></div>
                 {item.points === null ? <p className="helper">現在の設定・上限内では達成できません。</p> : <>
                 <div className="reverse-points">{formatNumber(item.points)}<small> ポイント</small></div>
                 <div className="mini-breakdown"><span>ポイント分 {formatNumber(item.base)}</span><span>ボーナス ＋{formatNumber(item.bonus)}</span></div>
-                {item.total > Number(target) && <p className="helper">設定ルール上、目標を超えるシード数になります。</p>}
+                <p className="helper">獲得後の所持数：{formatNumber(Number(ownedSeeds) + item.total)} シード</p>
+                {item.total > shortfall && <p className="helper">付与単位・ボーナス条件により、目標を超えます。</p>}
                 </>}
               </article>
             ))}
           </div>
+          </>}
         </section>
       )}
 
-      {tab === "history" && (
-        !authReady ? <section className="panel">ログイン状態を確認しています…</section> :
-        !userId ? <section className="panel">
-          <div className="section-heading"><h2>計算履歴</h2></div>
-          <div className="empty-state">ログインすると、自分の計算履歴を保存・閲覧できます。</div>
-          <button className="primary-button" style={{marginTop:16}} onClick={() => setTab("account")}>ログイン・新規登録</button>
-        </section> :
-        recovering ? <section className="panel">
-          <p>パスワードの設定を完了してください。</p>
-          <button className="primary-button" onClick={() => setTab("account")}>パスワード設定へ</button>
-        </section> :
-        <HistoryPanel key={userId} userId={userId} />
-      )}
+      {tab === "history" && <HistoryPanel />}
 
       {tab === "account" && (
         !authReady ? <section className="panel">ログイン状態を確認しています…</section> :
         !userId ? <Login /> :
+        membership?.id !== userId ? <section className="panel">管理者権限を確認しています…</section> :
+        !isAdmin ? <section className="panel">
+          <h2>管理者専用</h2>
+          <p>{authError || "このアカウントには管理者権限がありません。計算や履歴保存はログイン不要です。"}</p>
+          <button className="secondary-button" disabled={signingOut} onClick={signOut}>ログアウト</button>
+        </section> :
         recovering ? <PasswordSetup onDone={() => setRecovering(false)} onCancel={signOut} /> :
         <section className="panel">
-          <div className="section-heading"><h2>マイアカウント</h2></div>
+          <div className="section-heading"><h2>管理者アカウント</h2></div>
           <div className="admin-note" style={{overflowWrap:"anywhere"}}>
             <strong>{session.user.email}</strong>
-            <p>{membership?.id !== userId ? "権限を確認しています…" : isAdmin ? "管理者" : "一般会員"}</p>
+            <p>管理者</p>
           </div>
           {authError && <p className="helper" role="status">{authError}</p>}
           <button className="primary-button" style={{marginTop:16}} onClick={() => setTab("calculator")}>計算画面へ</button>
@@ -407,7 +683,19 @@ function App() {
         <AdminEditor key={userId + shared.updated_at} initial={shared} onSaved={data => setShared(data)} onSignOut={signOut} authError={authError} />
       )}
 
-      <footer className="footer"><span>AVVY SEED CUP · FAN-MADE TOOL</span>{isAdmin && !recovering && <button className="text-button" onClick={() => setTab("manage")}>管理画面</button>}</footer>
+      {(tab === "privacy" || tab === "terms") && (
+        <LegalPanel page={tab} onBack={() => setTab(legalReturn)} />
+      )}
+
+      <footer className="footer" style={{flexWrap:"wrap",gap:12}}>
+        <span>AVVY SEED CUP · FAN-MADE TOOL</span>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8}}>
+          <button type="button" className="text-button" onClick={() => openLegal("terms")}>利用規約</button>
+          <button type="button" className="text-button" onClick={() => openLegal("privacy")}>プライバシーポリシー</button>
+          <a className="text-button" href={"mailto:" + SUPPORT_EMAIL}>お問い合わせ</a>
+          <button type="button" className="text-button" onClick={() => setTab(isAdmin && !recovering ? "manage" : "account")}>{isAdmin && !recovering ? "管理画面" : "管理者ログイン"}</button>
+        </div>
+      </footer>
     </main>
   );
 }
@@ -423,172 +711,118 @@ function authMessage(error, kind) {
   if (code === "email_address_not_authorized") return "この宛先へ確認メールを送れません。サイト管理者にお問い合わせください。";
   if (code === "weak_password") return "より強いパスワードを設定してください。";
   if (kind === "login") return "ログインできませんでした。メールアドレスとパスワードを確認してください。";
-  if (kind === "signup") return "登録を完了できませんでした。メールアドレス・パスワード・メール送信設定を確認してください。";
   return "メールを送信できませんでした。時間をおいて再試行してください。";
 }
 
 function Login() {
-  const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  function changeMode(next) {
-    setMode(next); setError(""); setMessage(""); setPassword(""); setConfirmation("");
-  }
-
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    if (mode === "signup" && (password.length < 12 || password !== confirmation)) {
-      setError("12文字以上のパスワードを確認欄にも同じように入力してください。"); return;
-    }
     setBusy(true); setError(""); setMessage("");
     try {
-      if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(), password,
-          options: { emailRedirectTo: window.location.origin + "/" },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          changeMode("login");
-          setMessage("確認メールが届いたらリンクを開いて登録を完了し、ログインしてください。");
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({email: email.trim(), password});
-        if (error) throw error;
-      }
-    } catch (error) { setError(authMessage(error, mode)); }
-    finally { setBusy(false); setPassword(""); setConfirmation(""); }
+      const { error } = await supabase.auth.signInWithPassword({email: email.trim(), password});
+      if (error) throw error;
+    } catch (error) { setError(authMessage(error, "login")); }
+    finally { setBusy(false); setPassword(""); }
   }
 
-  async function sendEmail(kind) {
+  async function resetPassword() {
     if (busy) return;
-    if (!email.trim()) { setError("メールアドレスを入力してください。"); return; }
+    if (!email.trim()) { setError("管理者のメールアドレスを入力してください。"); return; }
     setBusy(true); setError(""); setMessage("");
     try {
-      const redirectTo = window.location.origin + "/";
-      const { error } = kind === "reset"
-        ? await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
-        : await supabase.auth.resend({ type:"signup", email:email.trim(), options:{emailRedirectTo:redirectTo} });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + "/",
+      });
       if (error) throw error;
-      setMessage(kind === "reset" ?
-        "再設定メールが届いたら、リンクを開いてください。" :
-        "確認メールが届いたら、リンクを開いてください。");
+      setMessage("再設定メールが届いた場合は、リンクを開いてください。");
     } catch (error) { setError(authMessage(error, "email")); }
     finally { setBusy(false); }
   }
 
   return <section className="panel">
-    <div className="section-heading"><h2>{mode === "signup" ? "新規会員登録" : "ログイン"}</h2></div>
-    <div style={{display:"flex",gap:8,marginBottom:18}}>
-      <button className={mode === "login" ? "secondary-button" : "text-button"} style={{marginTop:0,flex:1}} disabled={busy} onClick={() => changeMode("login")}>ログイン</button>
-      <button className={mode === "signup" ? "secondary-button" : "text-button"} style={{marginTop:0,flex:1}} disabled={busy} onClick={() => changeMode("signup")}>新規登録</button>
-    </div>
-    <p className="helper">ログインすると計算履歴をアカウントに保存できます。計算だけなら登録は不要です。</p>
+    <div className="section-heading"><h2>管理者ログイン</h2></div>
+    <p className="helper">計算や履歴の保存・閲覧にはログイン不要です。この画面は管理者専用です。</p>
     <form onSubmit={submit}>
       <label className="field-label" htmlFor="account-email">メールアドレス</label>
       <div className="input-wrap"><input id="account-email" type="email" value={email} required autoComplete="username" onChange={e => setEmail(e.target.value)} /></div>
-      <label className="field-label" htmlFor="account-password">パスワード{mode === "signup" ? "（12文字以上）" : ""}</label>
-      <div className="input-wrap"><input id="account-password" type="password" value={password} required minLength={mode === "signup" ? 12 : undefined} autoComplete={mode === "signup" ? "new-password" : "current-password"} onChange={e => setPassword(e.target.value)} /></div>
-      {mode === "signup" && <>
-        <label className="field-label" htmlFor="account-confirm">確認用パスワード</label>
-        <div className="input-wrap"><input id="account-confirm" type="password" value={confirmation} required autoComplete="new-password" onChange={e => setConfirmation(e.target.value)} /></div>
-        <p className="helper">登録したメールアドレスと計算履歴はアカウントの認証・履歴管理に利用します。</p>
-      </>}
+      <label className="field-label" htmlFor="account-password">パスワード</label>
+      <div className="input-wrap"><input id="account-password" type="password" value={password} required autoComplete="current-password" onChange={e => setPassword(e.target.value)} /></div>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      <button className="primary-button" type="submit" style={{marginTop:18}} disabled={busy}>{busy ? "確認中…" : mode === "signup" ? "確認メールを送って登録" : "ログイン"}</button>
+      <button className="primary-button" type="submit" style={{marginTop:18}} disabled={busy}>{busy ? "確認中…" : "管理者ログイン"}</button>
     </form>
-    {mode === "login" && <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:12}}>
-      <button className="text-button" disabled={busy} onClick={() => sendEmail("reset")}>パスワード設定・再設定</button>
-      <button className="text-button" disabled={busy} onClick={() => sendEmail("confirm")}>確認メールを再送</button>
-    </div>}
+    <button className="text-button" style={{marginTop:12}} disabled={busy} onClick={resetPassword}>パスワード設定・再設定</button>
   </section>;
 }
 
-function HistoryPanel({userId}) {
+function HistoryPanel() {
   const PAGE_SIZE = 20;
   const [page, setPage] = useState(0);
-  const [version, setVersion] = useState(0);
-  const [rows, setRows] = useState([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [snapshot, setSnapshot] = useState(() => {
+    try { return { rows: readHistory(), error: "" }; }
+    catch { return { rows: [], error: "履歴を読み込めませんでした。ブラウザの保存設定や履歴データを確認してください。" }; }
+  });
   const [message, setMessage] = useState("");
-  const legacy = readStorage(HISTORY_KEY, []);
-  const hasLegacy = Array.isArray(legacy) && legacy.length > 0;
+  const pageCount = Math.max(1, Math.ceil(snapshot.rows.length / PAGE_SIZE));
+  const shownPage = Math.min(page, pageCount - 1);
+  const rows = snapshot.rows.slice(shownPage * PAGE_SIZE, (shownPage + 1) * PAGE_SIZE);
 
-  useEffect(() => {
-    let active = true;
-    const first = page * PAGE_SIZE;
-    supabase.from("calculation_history")
-      .select("id,points,rank_label,base_seeds,bonus_seeds,total_seeds,created_at")
-      .eq("user_id",userId)
-      .order("created_at",{ascending:false}).order("id",{ascending:false})
-      .range(first,first+PAGE_SIZE)
-      .then(({data,error}) => {
-        if (!active) return;
-        if (error) throw error;
-        setRows(data.slice(0,PAGE_SIZE));
-        setHasMore(data.length > PAGE_SIZE);
-        setError("");
-      }).catch(error => {
-        if (active) {setError("履歴を読み込めませんでした: " + (error.message || "通信エラー")); setRows([]);setHasMore(false);}
-      }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [userId,page,version]);
-
-  function refresh(nextPage=page) {
-    setLoading(true); setError(""); setPage(nextPage); setVersion(v=>v+1);
+  function refresh() {
+    try { setSnapshot({ rows: readHistory(), error: "" }); }
+    catch { setSnapshot({ rows: [], error: "履歴を読み込めませんでした。ブラウザの保存設定や履歴データを確認してください。" }); }
   }
 
-  async function remove(id=null) {
-    if (busy || loading) return;
-    if (!window.confirm(id ? "この計算履歴を削除しますか？" :
-      "このアカウントの履歴をすべて削除しますか？ 他の端末からも消えます。")) return;
-    setBusy(true); setMessage(""); setError("");
+  useEffect(() => {
+    const onStorage = event => { if (event.key === HISTORY_KEY || event.key === null) refresh(); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  function remove(id = null) {
+    if (!window.confirm(id === null
+      ? "このブラウザに保存した計算履歴をすべて削除しますか？ 復元できません。"
+      : "この計算履歴を削除しますか？")) return;
     try {
-      let query = supabase.from("calculation_history").delete().eq("user_id",userId);
-      if (id) query = query.eq("id",id);
-      const {error} = await query;
-      if (error) throw error;
-      setMessage("削除処理が完了しました。");
-      refresh(0);
-    } catch(error) {setMessage("削除できませんでした: " + (error.message || "通信エラー"));}
-    finally {setBusy(false);}
+      removeHistory(id);
+      setMessage("履歴を削除しました。");
+      setPage(0);
+      refresh();
+    } catch {
+      setMessage("削除できませんでした。ブラウザの保存設定を確認してください。");
+    }
   }
 
   return <section className="panel">
     <div className="section-heading">
       <div><span className="eyebrow">SAVED RECORDS</span><h2>計算履歴</h2></div>
-      <button className="text-button" disabled={busy || loading} onClick={() => refresh(0)}>再読み込み</button>
+      <button className="text-button" onClick={refresh}>再読み込み</button>
     </div>
+    <p className="helper">履歴はこのブラウザに保存されます。ログイン不要です。端末間の同期はなく、サイトデータを削除すると消えます。</p>
     {message && <p role="status">{message}</p>}
-    {loading ? <div className="empty-state">履歴を読み込み中…</div> :
-      error ? <div role="alert"><p>{error}</p><button className="secondary-button" onClick={() => refresh(0)}>再試行</button></div> :
-      rows.length === 0 ? <div className="empty-state">このページに保存済みの計算はありません。</div> :
+    {snapshot.error ? <p role="alert">{snapshot.error}</p> :
+      rows.length === 0 ? <div className="empty-state">保存された計算はまだありません。</div> :
       <div className="history-list">{rows.map(item => (
         <article className="history-item" key={item.id}>
-          <div><span className="history-date">{new Date(item.created_at).toLocaleString("ja-JP")}</span><strong>{formatNumber(item.points)} pt · {item.rank_label}</strong></div>
-          <div className="history-total">{formatNumber(item.total_seeds)} <small>SEED</small></div>
-          <div className="history-detail">ポイント分 {formatNumber(item.base_seeds)} ＋ ボーナス {formatNumber(item.bonus_seeds)}</div>
-          <button className="text-button danger-text" style={{gridColumn:"1 / -1",justifySelf:"end"}} disabled={busy} onClick={() => remove(item.id)}>削除</button>
+          <div><span className="history-date">{item.date}</span><strong>{formatNumber(item.points)} pt · {item.rank}</strong></div>
+          <div className="history-total">{formatNumber(item.total)} <small>SEED</small></div>
+          <div className="history-detail">ポイント分 {formatNumber(item.base)} ＋ ボーナス {formatNumber(item.bonus)}</div>
+          <button className="text-button danger-text" style={{gridColumn:"1 / -1",justifySelf:"end"}} onClick={() => remove(item.id)}>削除</button>
         </article>
       ))}</div>}
-    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:16}}>
-      <button className="text-button" disabled={loading || busy || page === 0} onClick={() => refresh(page-1)}>前へ</button>
-      <span className="helper">{page+1}ページ</span>
-      <button className="text-button" disabled={loading || busy || !hasMore} onClick={() => refresh(page+1)}>次へ</button>
-    </div>
-    <p className="helper">履歴はログインしたアカウントに保存され、別の端末でも確認できます。保存時点の計算結果です。</p>
-    {hasLegacy && <p className="helper">以前のブラウザ内履歴は端末内に残っていますが、アカウントには自動移行されません。</p>}
-    {!loading && !error && (rows.length > 0 || page > 0) && <button className="text-button danger-text" style={{marginTop:12}} disabled={busy} onClick={() => remove()}>履歴を全削除</button>}
+    {pageCount > 1 && <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:16}}>
+      <button className="text-button" disabled={shownPage === 0} onClick={() => setPage(shownPage-1)}>前へ</button>
+      <span className="helper">{shownPage+1} / {pageCount}ページ</span>
+      <button className="text-button" disabled={shownPage+1 >= pageCount} onClick={() => setPage(shownPage+1)}>次へ</button>
+    </div>}
+    <p className="helper">保存時点の計算結果です。旧会員アカウントに保存されていた履歴は自動移行されません。</p>
+    {(snapshot.rows.length > 0 || snapshot.error) && <button className="text-button danger-text" style={{marginTop:12}} onClick={() => remove()}>履歴を全削除</button>}
   </section>;
 }
 
