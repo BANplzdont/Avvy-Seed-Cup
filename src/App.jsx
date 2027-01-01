@@ -268,7 +268,7 @@ const LEGAL_DOCUMENTS = {
       },
       {
         "kind": "paragraph",
-        "text": "制定日：2027年1月2日"
+        "text": "制定日：2027年1月1日"
       }
     ]
   },
@@ -370,7 +370,7 @@ const LEGAL_DOCUMENTS = {
       },
       {
         "kind": "paragraph",
-        "text": "制定日：2027年1月2日"
+        "text": "制定日：2027年1月1日"
       }
     ]
   }
