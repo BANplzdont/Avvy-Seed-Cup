@@ -142,7 +142,10 @@ function formatNumber(value) {
 }
 
 const SUPPORT_EMAIL = "avvy.sc.support@gmail.com";
-const LEGAL_PREVIEW = {
+const SUPPORT_X = "@km_rei03";
+const SUPPORT_X_URL = "https://x.com/km_rei03";
+const SUPPORT_NOTE = "個人運営のため、すべてのお問い合わせへの返信、不具合の修正、機能改善の実施及び対応時期をお約束することはできません。ただし、法令上必要な対応はこの限りではありません。";
+const LEGAL_DOCUMENTS = {
   "privacy": {
     "title": "プライバシーポリシー",
     "blocks": [
@@ -160,7 +163,7 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "お問い合わせの際は、連絡先メールアドレス及びお問い合わせ内容等を、対応と安全管理のために利用します。管理者の認証情報は管理機能のために利用します。運営者は一般利用者の個人情報を販売せず、広告配信目的で利用しません。"
+        "text": "お問い合わせの際は、送信元メールアドレス、Xのアカウント情報（ユーザー名・表示名等）、メッセージ内容及び添付情報等を、問い合わせ対応、改善の検討及び安全管理のために利用します。管理者の認証情報は管理機能のために利用します。本サイトには広告を掲載しておらず、運営者は利用者の個人情報を販売せず、広告配信目的で利用しません。"
       },
       {
         "kind": "heading",
@@ -168,7 +171,7 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "計算の入力値及び利用者が保存した計算履歴（獲得ポイント、順位、シード数、保存日時）は、利用中のブラウザのローカルストレージに保存されます。新しい計算履歴は運営者のサーバーに送信されません。"
+        "text": "計算の入力値（獲得ポイント、順位、目標シード数、所持シード数）及び利用者が保存した計算履歴（獲得ポイント、順位、シード数、保存日時）は、利用中のブラウザのローカルストレージに保存されます。これらの入力値及び計算履歴は、本サイトの計算・履歴保存機能によって運営者のサーバーへ送信されることはありません。ただし、利用者が問い合わせ時に任意で送信した情報は問い合わせ情報として取り扱います。"
       },
       {
         "kind": "paragraph",
@@ -180,11 +183,11 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "Supabase（主要データベースは日本・東京）：計算ルール・交換特典の配信及び管理者認証。Vercel：サイト配信及びインフラの運用。Google（Gmail）：管理者認証メールの送信、お問い合わせの受信・返信。"
+        "text": "Supabase（主要データベースは日本・東京）：計算ルール・交換特典の配信及び管理者認証。Vercel：サイト配信及びインフラの運用。Google（Gmail）：管理者認証メールの送信、お問い合わせの受信・返信。X：ダイレクトメッセージによるお問い合わせの受信・返信。"
       },
       {
         "kind": "paragraph",
-        "text": "外部サービスによりログやメール等が国外で処理される場合があります。運営者は利用条件及び安全管理措置を確認し、法令上必要な手続を行います。"
+        "text": "外部サービスによりログ、メールやダイレクトメッセージ等が国外で処理される場合があります。運営者は利用条件及び安全管理措置を確認し、法令上必要な手続を行います。"
       },
       {
         "kind": "list",
@@ -200,6 +203,10 @@ const LEGAL_PREVIEW = {
           {
             "text": "Google",
             "url": "https://policies.google.com/privacy?hl=ja"
+          },
+          {
+            "text": "X",
+            "url": "https://x.com/en/privacy"
           }
         ]
       },
@@ -221,11 +228,11 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "ブラウザ内の情報は利用者が削除するまで又はブラウザ等により消去されるまで保存されます。お問い合わせの記録は対応終了後、必要がなくなったものから削除します。外部サービスのログ等は各サービスの取扱いに従って保持される場合があります。"
+        "text": "ブラウザ内の情報は利用者が削除するまで又はブラウザ等により消去されるまで保存されます。お問い合わせの記録は、対応や安全管理、法令上の保存等に必要な期間に限り保管し、不要になったものは遅滞なく消去するよう努めます。外部サービスのログやバックアップ等は各サービスの取扱いに従って保持される場合があります。"
       },
       {
         "kind": "paragraph",
-        "text": "旧会員機能で登録された情報及びサーバー上の計算履歴は、新しい端末内の履歴に自動移行されません。旧データの取扱いについてはお問い合わせ窓口へご連絡ください。"
+        "text": "一般会員機能は終了しました。旧一般会員アカウント及び本番データベース上の旧計算履歴は削除済みです。旧計算履歴はブラウザ内の履歴に自動移行されません。外部サービスのログやバックアップ等には各サービスの保存期間に従い情報が残る場合があります。旧データの取扱いについてはお問い合わせ窓口へご連絡ください。"
       },
       {
         "kind": "heading",
@@ -233,7 +240,7 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "法令に基づく保有個人データの利用目的の通知、開示、訂正、削除、利用停止及び第三者提供の停止等の請求や苦情は以下の窓口で受け付けます。本人確認を行い、法令に従って対応します。パスワードや認証コードは送らないでください。"
+        "text": "法令に基づく保有個人データの利用目的の通知、開示、訂正、削除、利用停止及び第三者提供の停止等の請求や苦情は以下の窓口で受け付けます。請求の内容をお知らせいただき、必要に応じて本人確認の方法をご案内します。法令に従って対応します。パスワードや認証コードは送らないでください。"
       },
       {
         "kind": "paragraph",
@@ -248,6 +255,10 @@ const LEGAL_PREVIEW = {
         "text": "メール：avvy.sc.support@gmail.com"
       },
       {
+        "kind": "paragraph",
+        "text": "X（DM）：" + SUPPORT_X
+      },
+      {
         "kind": "heading",
         "text": "7. 変更"
       },
@@ -257,7 +268,7 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "制定日：未定（確認用原案）"
+        "text": "制定日：2027年1月2日"
       }
     ]
   },
@@ -278,7 +289,7 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "本サイトは無料で利用できます。通信費用は利用者の負担となります。一般利用者の会員登録は不要です。計算履歴は利用者のブラウザ内に保存され、端末間で同期されません。ブラウザの設定、データ削除等により履歴が失われる場合があります。未成年者は法令上必要な場合、法定代理人の同意を得て利用してください。"
+        "text": "本サイトは無料で利用できます。通信費用は利用者の負担となります。一般会員の登録・ログイン機能はありません。計算履歴は利用者のブラウザ内に保存され、端末間で同期されません。ブラウザの設定、データ削除等により履歴が失われる場合があります。未成年者は法令上必要な場合、法定代理人の同意を得て利用してください。"
       },
       {
         "kind": "heading",
@@ -343,7 +354,7 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "機能改善のご要望に対する個別返信はお約束しません。個人情報に関する法令上必要な対応は別途行います。"
+        "text": "お問い合わせ、不具合報告、機能改善のご要望はメール又はXのダイレクトメッセージで受け付けます。個人運営のため、すべてのお問い合わせへの返信、不具合の修正、機能改善の実施及び対応時期をお約束することはできません。ただし、法令上必要な対応はこの限りではありません。"
       },
       {
         "kind": "paragraph",
@@ -355,21 +366,24 @@ const LEGAL_PREVIEW = {
       },
       {
         "kind": "paragraph",
-        "text": "制定日：未定（確認用原案）"
+        "text": "X（DM）：" + SUPPORT_X
+      },
+      {
+        "kind": "paragraph",
+        "text": "制定日：2027年1月2日"
       }
     ]
   }
 };
 
 function LegalPanel({ page, onBack }) {
-  const doc = LEGAL_PREVIEW[page];
+  const doc = LEGAL_DOCUMENTS[page];
   return (
     <section className="panel" style={{textAlign:"left",lineHeight:1.85,overflowWrap:"anywhere"}}>
       <div className="section-heading">
         <div><span className="eyebrow">SITE INFORMATION</span><h2>{doc.title}</h2></div>
         <button type="button" className="text-button" onClick={onBack}>戻る</button>
       </div>
-      <p className="admin-note" role="status">確認用の原案です。正式な公開前に内容と運用方法を確認します。</p>
       {doc.blocks.map((block, i) => {
         if (block.kind === "heading") return <h3 key={i} className="subheading" style={{textAlign:"left",marginTop:24}}>{block.text}</h3>;
         if (block.kind === "list") return (
@@ -377,9 +391,53 @@ function LegalPanel({ page, onBack }) {
             {block.items.map((item,j) => <li key={j} style={{marginBottom:6}}>{item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit",textDecoration:"underline"}}>{item.text}（公式情報）</a> : item.text}</li>)}
           </ul>
         );
-        return <p key={i} style={{margin:"8px 0 12px"}}>{block.text === "メール：" + SUPPORT_EMAIL ? <>メール：<a href={"mailto:" + SUPPORT_EMAIL} style={{color:"inherit",textDecoration:"underline"}}>{SUPPORT_EMAIL}</a></> : block.text}</p>;
+        return <p key={i} style={{margin:"8px 0 12px"}}>{block.text === "メール：" + SUPPORT_EMAIL
+          ? <>メール：<a href={"mailto:" + SUPPORT_EMAIL} style={{color:"inherit",textDecoration:"underline"}}>{SUPPORT_EMAIL}</a></>
+          : block.text === "X（DM）：" + SUPPORT_X
+          ? <>X（DM）：<a href={SUPPORT_X_URL} target="_blank" rel="noopener noreferrer" style={{color:"inherit",textDecoration:"underline"}}>{SUPPORT_X}</a></>
+          : block.text}</p>;
       })}
       <button type="button" className="secondary-button" onClick={onBack}>元の画面へ戻る</button>
+    </section>
+  );
+}
+
+function ContactPanel({ onBack }) {
+  const [copyMessage, setCopyMessage] = useState("");
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(SUPPORT_EMAIL);
+      setCopyMessage("メールアドレスをコピーしました。");
+    } catch {
+      setCopyMessage("コピーできませんでした。メールアドレスを選択してコピーしてください。");
+    }
+  }
+  return (
+    <section className="panel" style={{textAlign:"left",overflowWrap:"anywhere"}}>
+      <div className="section-heading">
+        <h2>お問い合わせ</h2>
+        <button type="button" className="text-button" onClick={onBack}>戻る</button>
+      </div>
+      <p>不具合の報告・機能改善のご要望など、お好きな方法でご連絡ください。</p>
+      <div className="result-card" style={{textAlign:"left",marginTop:16}}>
+        <h3 className="subheading" style={{textAlign:"left",marginTop:0}}>メール</h3>
+        <p style={{userSelect:"all",fontWeight:600,margin:"8px 0 12px"}}>{SUPPORT_EMAIL}</p>
+        <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+          <a className="secondary-button" href={"mailto:" + SUPPORT_EMAIL} style={{display:"inline-block",textDecoration:"none",textAlign:"center",color:"inherit"}}>メールで送る</a>
+          <button type="button" className="secondary-button" onClick={copyEmail}>アドレスをコピー</button>
+        </div>
+        {copyMessage && <p role="status" className="helper">{copyMessage}</p>}
+      </div>
+      <div className="result-card" style={{textAlign:"left",marginTop:12}}>
+        <h3 className="subheading" style={{textAlign:"left",marginTop:0}}>X（DM）</h3>
+        <p style={{fontWeight:600,margin:"8px 0 12px"}}>{SUPPORT_X}</p>
+        <a className="secondary-button" href={SUPPORT_X_URL} target="_blank" rel="noopener noreferrer" style={{display:"inline-block",textDecoration:"none",textAlign:"center",color:"inherit"}}>Xのプロフィールを開く ↗</a>
+        <p className="helper" style={{textAlign:"left"}}>プロフィールからダイレクトメッセージを送信してください。</p>
+      </div>
+      <div className="admin-note" style={{marginTop:16,lineHeight:1.7}}>
+        <p>{SUPPORT_NOTE}</p>
+        <p>パスワードや認証コードは送らないでください。</p>
+      </div>
     </section>
   );
 }
@@ -473,7 +531,7 @@ function App() {
   }, [shortfall, settings, sort]);
 
   function openLegal(page) {
-    if (tab !== "privacy" && tab !== "terms") setLegalReturn(tab);
+    if (!["privacy", "terms", "contact"].includes(tab)) setLegalReturn(tab);
     setTab(page);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -687,12 +745,14 @@ function App() {
         <LegalPanel page={tab} onBack={() => setTab(legalReturn)} />
       )}
 
+      {tab === "contact" && <ContactPanel onBack={() => setTab(legalReturn)} />}
+
       <footer className="footer" style={{flexWrap:"wrap",gap:12}}>
         <span>AVVY SEED CUP · FAN-MADE TOOL</span>
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8}}>
           <button type="button" className="text-button" onClick={() => openLegal("terms")}>利用規約</button>
           <button type="button" className="text-button" onClick={() => openLegal("privacy")}>プライバシーポリシー</button>
-          <a className="text-button" href={"mailto:" + SUPPORT_EMAIL}>お問い合わせ</a>
+          <button type="button" className="text-button" onClick={() => openLegal("contact")}>お問い合わせ</button>
           <button type="button" className="text-button" onClick={() => setTab(isAdmin && !recovering ? "manage" : "account")}>{isAdmin && !recovering ? "管理画面" : "管理者ログイン"}</button>
         </div>
       </footer>
@@ -821,7 +881,7 @@ function HistoryPanel() {
       <span className="helper">{shownPage+1} / {pageCount}ページ</span>
       <button className="text-button" disabled={shownPage+1 >= pageCount} onClick={() => setPage(shownPage+1)}>次へ</button>
     </div>}
-    <p className="helper">保存時点の計算結果です。旧会員アカウントに保存されていた履歴は自動移行されません。</p>
+    <p className="helper">保存時点の計算結果です。このブラウザ内の履歴を表示しています。</p>
     {(snapshot.rows.length > 0 || snapshot.error) && <button className="text-button danger-text" style={{marginTop:12}} onClick={() => remove()}>履歴を全削除</button>}
   </section>;
 }
